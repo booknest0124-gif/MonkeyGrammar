@@ -1,0 +1,159 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Monkey Grammar: Parts of Speech</title>
+<meta name="claude:search" content="A children's grammar game about parts of speech. Read a sentence on a falling parachute and tap whether the highlighted word is a noun, verb, adjective or another word type. Cartoon jungle style with a monkey, levels and boss battles.">
+<style>
+*{box-sizing:border-box;touch-action:manipulation}
+html,body{margin:0;height:100%;overflow:hidden;font-family:'Segoe UI',Tahoma,sans-serif;color:#2C3E50;user-select:none}
+body{background:linear-gradient(#87CEEB,#E0F7FA 60%,#A5D6A7)}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 10px 0;display:flex;justify-content:space-between;z-index:100}
+#stats,#pause{background:#fff;border:2px solid #4ECDC4;border-radius:20px;padding:7px 12px;font:bold 14px inherit;color:#2C3E50}
+.chute{position:fixed;width:260px;text-align:center;z-index:10}
+.top{width:120px;height:55px;margin:auto;background:#FF6B6B;border-radius:60px 60px 0 0}
+.boss .top{background:#9B59B6;width:180px}
+.box{background:#fff;border:3px solid #2C3E50;border-radius:15px;padding:10px;font-weight:800;font-size:19px;line-height:1.5}
+mark{background:#FFE66D;color:inherit;border-bottom:3px solid #FF6B6B;border-radius:4px;padding:0 4px}
+.rider{font-size:32px}
+#ground{position:fixed;bottom:0;width:100%;height:32%;background:linear-gradient(#4CAF50 20%,#795548 20%,#5D4037);z-index:20;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:0 8px calc(14px + env(safe-area-inset-bottom,0px))}
+#monkey{font-size:50px;transition:transform .35s}
+#pads{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.pad,.btn{border:4px solid #2C3E50;border-radius:40px;background:#fff;color:#2C3E50;font-family:inherit;font-weight:900;font-size:17px;min-width:105px;padding:14px;box-shadow:0 5px 0 #999;cursor:pointer}
+.pad.correct{background:#4ECDC4}.pad.wrong{background:#FF6B6B}
+.btn{background:#FFE66D;margin:8px;padding:14px 30px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.87);color:#fff;z-index:1000;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;overflow:auto}
+h1{color:#FFE66D;margin:0}p{max-width:400px;line-height:1.5}
+input{padding:12px;font-size:18px;border-radius:30px;text-align:center;text-transform:uppercase;width:220px}
+.fx{position:fixed;font-size:30px;z-index:60;pointer-events:none;animation:fall 1.8s linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
+.banner{position:fixed;top:40%;width:100%;text-align:center;font-size:38px;font-weight:900;color:#9B59B6;text-shadow:2px 2px #fff;z-index:200;pointer-events:none}
+</style></head><body>
+<div id="hud"><div id="stats"></div><button id="pause" onclick="togglePause()">⏸️</button></div>
+<div id="area"></div>
+<div id="ground"><div id="monkey">🐒</div><div id="pads"></div></div>
+
+<div class="overlay" id="start" style="display:flex"><h1>🐒 Monkey Grammar 📚</h1>
+<p>Read the sentence. Tap which part of speech the <b>highlighted word</b> is. Get 3 in a row to level up.<br><i>Level 5+ needs the Book Code.</i></p>
+<button class="btn" onclick="startGame()">Start game</button></div>
+
+<div class="overlay" id="paused"><h1>⏸️ Game paused</h1><button class="btn" onclick="togglePause()">Resume</button></div>
+
+<div class="overlay" id="locked"><h1>🔒 Level 5 locked</h1><p>Enter the Secret Code from your Monkey Grammar Book to unlock interjections and boss battles.</p>
+<input id="code" maxlength="12" placeholder="Enter code"><p id="msg"></p><button class="btn" onclick="checkCode()">Unlock</button>
+<p><small>Hint for testing: MONKEY2026</small></p><button class="btn" onclick="gameOver()">See report card</button></div>
+
+<div class="overlay" id="over"><h1>💥 Game over</h1><p id="report"></p>
+<button class="btn" onclick="share()">📲 Share on WhatsApp</button><button class="btn" onclick="startGame()">Play again</button></div>
+
+<script>
+const POS={N:'Noun',V:'Verb',J:'Adjective',P:'Pronoun',D:'Adverb',R:'Preposition',C:'Conjunction',I:'Interjection'};
+const BANK=`The happy dog runs fast.|happy:J dog:N runs:V fast:D
+A tiny bird sang sweetly.|tiny:J bird:N sang:V sweetly:D
+The monkey eats a yellow banana.|monkey:N eats:V yellow:J banana:N
+My sister reads long books.|sister:N reads:V long:J books:N
+The brave boy climbed the tree.|brave:J boy:N climbed:V tree:N
+Cold rain fell yesterday.|Cold:J rain:N fell:V yesterday:D
+The children play in the garden.|children:N play:V in:R garden:N
+She quickly opened the red box.|She:P quickly:D opened:V red:J box:N
+They walked slowly to school.|They:P walked:V slowly:D to:R school:N
+The cat sleeps under the bed.|cat:N sleeps:V under:R bed:N
+We always help our kind neighbor.|We:P always:D help:V kind:J neighbor:N
+He put the shiny coin on the table.|He:P put:V shiny:J coin:N on:R
+I like mangoes and grapes.|I:P like:V mangoes:N and:C grapes:N
+She was tired, but she smiled.|She:P tired:J but:C smiled:V
+You can have tea or milk.|You:P tea:N or:C milk:N
+We stayed inside because it rained.|We:P stayed:V inside:D because:C rained:V
+The frog jumped over a big rock.|frog:N jumped:V over:R big:J rock:N
+Ravi ran home, so he won.|Ravi:N ran:V so:C he:P won:V
+Wow! That kite flies very high.|Wow:I kite:N flies:V very:D high:D
+Oops! I dropped my new pencil.|Oops:I I:P dropped:V new:J pencil:N
+Hurray! Our team won the match.|Hurray:I team:N won:V match:N
+Ouch! The sharp thorn hurt me.|Ouch:I sharp:J thorn:N hurt:V me:P`;
+const QS=BANK.split('\n').flatMap(l=>{const [text,tags]=l.split('|');return tags.split(' ').map(t=>{const [word,type]=t.split(':');return {text,word,type}})});
+const $=id=>document.getElementById(id);
+const rand=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rand(a.length)];
+let S,cur=null,paused=false,unlocked=false,timers=[],last=0;
+
+function speak(t){if('speechSynthesis'in window){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t));}}
+// Timers that wait while the game is paused
+function later(fn,ms){timers.push({fn,ms});}
+function show(id){['start','paused','locked','over'].forEach(x=>$(x).style.display=x===id?'flex':'none');}
+function hud(){$('stats').textContent=`🏆 ${S.score}  🚀 Lv ${S.level}  🔥 ${S.streak}/3  ❤️ ${S.lives}`;}
+
+function startGame(){
+  S={score:0,level:1,streak:0,lives:3,on:true,total:0,correct:0,ops:{},seen:new Set(),text:''};
+  timers=[];paused=false;show();hud();spawn();
+}
+function togglePause(){if(!S||!S.on)return;paused=!paused;show(paused?'paused':null);if(paused)speechSynthesis?.cancel();}
+
+function spawn(){
+  $('area').innerHTML='';$('pads').innerHTML='';$('monkey').textContent='🐒';$('monkey').style.transform='';
+  const types=Object.keys(POS).slice(0,[0,3,5,6,7][S.level]||8);
+  // Object key order gives N,V,J,P,D,R,C,I
+  let pool=QS.filter(q=>types.includes(q.type)&&!S.seen.has(q.text+q.word)&&q.text!==S.text);
+  if(!pool.length){S.seen.clear();pool=QS.filter(q=>types.includes(q.type));}
+  const type=pick([...new Set(pool.map(q=>q.type))]);
+  const q=pick(pool.filter(x=>x.type===type));
+  S.seen.add(q.text+q.word);S.text=q.text;
+  const boss=unlocked&&S.level%5===0;
+  const el=document.createElement('div');el.className='chute'+(boss?' boss':'');
+  el.innerHTML=`<div class="top"></div><div class="box">${q.text.replace(new RegExp('\\b'+q.word+'\\b'),'<mark>$&</mark>')}</div><div class="rider">${boss?'👹':'🪂'}</div>`;
+  el.style.left=rand(Math.max(1,innerWidth-260))+'px';el.style.top='20px';$('area').appendChild(el);
+  if(boss){banner('👹 Boss battle!');speak('Boss battle!');}
+  cur={el,y:20,type,boss,done:false,speed:(5+S.level*.75)*(boss?.7:1)};
+  const opts=[type,...types.filter(t=>t!==type).sort(()=>Math.random()-.5).slice(0,2)].sort(()=>Math.random()-.5);
+  opts.forEach(o=>{const b=document.createElement('button');b.className='pad';b.textContent=POS[o];b.dataset.t=o;b.onclick=()=>answer(o,b);$('pads').appendChild(b);});
+}
+
+function answer(o,b){
+  if(!S.on||paused||cur.done)return;
+  cur.done=true;S.total++;
+  const r=b.getBoundingClientRect();
+  $('monkey').style.transform=`translate(${r.left+r.width/2-innerWidth/2}px,-40px) scale(1.3)`;
+  if(o!==cur.type){
+    b.classList.add('wrong');$('pads').querySelector(`[data-t="${cur.type}"]`).classList.add('correct');
+    speak('Oops! It is '+POS[cur.type]);later(miss,1500);return;
+  }
+  b.classList.add('correct');$('monkey').textContent='🥳';cur.el.querySelector('.rider').textContent='🎉';
+  S.correct++;S.ops[o]=(S.ops[o]||0)+1;S.score+=10*S.level*(cur.boss?5:1);S.streak++;
+  speak(pick(['Correct!','Awesome!','Genius!','Yes!']));rain('🍫',8);navigator.vibrate?.(60);
+  if(S.streak>=3){
+    S.level++;S.streak=0;S.lives=Math.min(9,S.lives+1);
+    if(S.level>=5&&!unlocked){S.on=false;hud();show('locked');return;}
+    banner(`Level ${S.level}! +1 ❤️`);rain('🍌',15);
+  }
+  hud();later(spawn,1400);
+}
+function miss(){
+  S.lives--;S.streak=0;cur.el.remove();navigator.vibrate?.([100,50,100]);hud();
+  if(S.lives<=0)gameOver();else later(spawn,700);
+}
+function checkCode(){
+  if($('code').value.trim().toUpperCase()!=='MONKEY2026'){$('msg').textContent='Wrong code. Check your Monkey Grammar Book.';return;}
+  unlocked=true;S.on=true;show();hud();speak('Unlocked!');spawn();
+}
+const accuracy=()=>S.total?Math.round(S.correct/S.total*100):0;
+function gameOver(){
+  S.on=false;timers=[];
+  const best=Object.keys(S.ops).sort((a,b)=>S.ops[b]-S.ops[a])[0];
+  $('report').innerHTML=`<b>📊 Parent report card</b><br>🏆 Score: ${S.score}<br>🚀 Level: ${S.level}<br>🎯 Accuracy: ${accuracy()}%<br>⚡ Words solved: ${S.correct}<br>🧠 Best skill: ${POS[best]||'-'}`;
+  show('over');speak('Game over. Good effort!');
+}
+function share(){window.open('https://wa.me/?text='+encodeURIComponent(`🐒 My kid scored ${S.score} points and reached Level ${S.level} in Monkey Grammar! 📚 Accuracy: ${accuracy()}%. Can you beat this?`),'_blank');}
+function banner(t){const d=document.createElement('div');d.className='banner';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1400);}
+function rain(e,n){for(let i=0;i<n;i++){const d=document.createElement('div');d.className='fx';d.textContent=e;d.style.cssText=`left:${rand(90)}%;top:-40px;animation-delay:${rand(6)/10}s`;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}}
+
+function loop(now){
+  const dt=Math.min(now-last,50);last=now;
+  if(S&&S.on&&!paused){
+    timers.forEach(t=>t.ms-=dt);
+    const due=timers.filter(t=>t.ms<=0);timers=timers.filter(t=>t.ms>0);due.forEach(t=>t.fn());
+    if(S.on&&cur&&!cur.done){
+      cur.y+=cur.speed*dt/1000;cur.el.style.top=cur.y+'px';
+      if(cur.y+cur.el.offsetHeight>innerHeight*.68){cur.done=true;S.total++;miss();}
+    }
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>
